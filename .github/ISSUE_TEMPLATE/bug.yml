@@ -1,0 +1,45 @@
+name: Bug
+description: Report a behavior defect
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: Symptoms
+      description: What is wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: "The `curl` output from the bridge routes and the BepInEx `LogOutput.log` lines. Paste the output."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - OS and architecture (macOS arm64 / Windows x64):
+        - FM27 build:
+        - BepInEx build:
+        - Fm27Bridge commit:
+    validations:
+      required: true

@@ -1,0 +1,5 @@
+{
+  "name": "fm27",
+  "version": "0.1.0",
+  "description": "Reads the user's live Football Manager 27 save and match through the fm27 MCP tools."
+}

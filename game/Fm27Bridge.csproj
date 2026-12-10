@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>Fm27Bridge</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <!-- install.ps1 (Windows) passes -p:BepInExDir=<game dir>\BepInEx; macOS builds use this default. -->
+    <BepInExDir Condition="'$(BepInExDir)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/Steam/steamapps/common/Football Manager 27/BepInEx</BepInExDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(BepInExDir)/core/BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/0Harmony.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/FM.Match.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/FM.GamePlugin.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/FM.Input.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Input.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.MatchTypes.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Match.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Bindable.Reference.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Bindable.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Interop.dll" Private="false" />
+  </ItemGroup>
+</Project>

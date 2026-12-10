@@ -1,0 +1,27 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet-test:
+    name: dotnet-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The test project targets net6.0 like the plugin; the 9.0 SDK builds it and the 6.0 runtime runs it.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            9.0.x
+      - run: dotnet test tests/Fm27Bridge.Tests

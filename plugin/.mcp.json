@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "fm27": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/server/target/release/fm27-mcp"
+    }
+  }
+}
