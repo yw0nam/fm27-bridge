@@ -1,6 +1,6 @@
 ---
 name: fm27
-description: Read live FM27 saves, matches, audits and prematch.
+description: Read live Football Manager 27 (FM27) saves, matches, audits and prematch.
 ---
 
 # FM27 live data
