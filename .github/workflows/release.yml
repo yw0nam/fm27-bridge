@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   meta:
     runs-on: ubuntu-latest
@@ -69,7 +73,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
 
       - name: Build the server
         run: cargo build --release --locked --target ${{ matrix.target }} --manifest-path plugin/server/Cargo.toml
@@ -134,33 +137,33 @@ jobs:
           - platform: darwin-arm64
             runner: macos-latest
             sha: shasum -a 256
-            exe: ''
+            tar: tar
           - platform: windows-x64
             runner: windows-latest
             sha: sha256sum
-            exe: .exe
+            tar: /c/Windows/System32/tar.exe
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: release-assets
           path: assets
 
-      # Which tools Git Bash resolves is unmeasured, so print them before the check.
       - name: Run the packaged server
         shell: bash
         env:
           VERSION: ${{ needs.meta.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
           SHA: ${{ matrix.sha }}
-          EXE: ${{ matrix.exe }}
+          TAR: ${{ matrix.tar }}
         run: |
           set -euo pipefail
-          for t in jq sha256sum shasum tar; do command -v "$t" || echo "missing $t"; done
           (cd assets && $SHA -c checksums.txt)
           mkdir -p "$RUNNER_TEMP/fm27"
-          tar -xf "assets/fm27-${VERSION}-${PLATFORM}.zip" -C "$RUNNER_TEMP/fm27"
+          "$TAR" -xf "assets/fm27-${VERSION}-${PLATFORM}.zip" -C "$RUNNER_TEMP/fm27"
+          jq -e --arg v "$VERSION" '.name == "fm27" and .version == $v' "$RUNNER_TEMP/fm27/.claude-plugin/plugin.json" >/dev/null
+          test -f "$RUNNER_TEMP/fm27/skills/fm27/SKILL.md"
           command="$(jq -r '.mcpServers.fm27.command' "$RUNNER_TEMP/fm27/.mcp.json")"
-          command="${command/\$\{CLAUDE_PLUGIN_ROOT\}/$RUNNER_TEMP/fm27}${EXE}"
+          command="${command/\$\{CLAUDE_PLUGIN_ROOT\}/$RUNNER_TEMP/fm27}"
           output="$RUNNER_TEMP/smoke.out"
           printf '%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
