@@ -360,7 +360,7 @@ mod tests {
             json!([
                 {
                     "name": "fm27_state",
-                    "description": "The bridge health and the live match state in one call. health carries game_version, verified_game_version and features: a feature off names why its events or reads are unavailable on the running build. In a match, match also carries stats.home and stats.away (the match screen's team stats as display strings), home_team, away_team and human_side (the user's side: home, away or null); during a penalty shootout in_match stays true and penalties holds the shootout score. The reply's match.in_match:false can last a few seconds after a goal or at half time, so one false is not the end of the match.",
+                    "description": "Football Manager 27 (FM27): the bridge health and the live match state in one call. health carries game_version, verified_game_version and features: a feature off names why its events or reads are unavailable on the running build. In a match, match also carries stats.home and stats.away (the match screen's team stats as display strings), home_team, away_team and human_side (the user's side: home, away or null); during a penalty shootout in_match stays true and penalties holds the shootout score. The reply's match.in_match:false can last a few seconds after a goal or at half time, so one false is not the end of the match.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {},
@@ -372,12 +372,12 @@ mod tests {
                     },
                     "_meta": {
                         "io.github.yw0nam.yui/wait_ms": 20000,
-                        "io.github.yw0nam.yui/summary": "Bridge health and the live match scoreboard in one call."
+                        "io.github.yw0nam.yui/summary": "Football Manager 27 (FM27): bridge health and the live match scoreboard in one call."
                     }
                 },
                 {
                     "name": "fm27_events",
-                    "description": "Events newer than the since cursor: match commentary, match.state, tactics changes, goals, assists, cards and substitutions (match.goal, match.assist, match.card, match.substitution), new inbox messages (inbox.message) and settled game date changes (game.date). Start since at 0 or the last seen seq; after each page advance since to the last returned event's seq.",
+                    "description": "Football Manager 27 (FM27) events newer than the since cursor: match commentary, match.state, tactics changes, goals, assists, cards and substitutions (match.goal, match.assist, match.card, match.substitution), new inbox messages (inbox.message) and settled game date changes (game.date). Start since at 0 or the last seen seq; after each page advance since to the last returned event's seq.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -402,12 +402,12 @@ mod tests {
                     },
                     "_meta": {
                         "io.github.yw0nam.yui/wait_ms": 20000,
-                        "io.github.yw0nam.yui/summary": "Match events after a sequence cursor."
+                        "io.github.yw0nam.yui/summary": "Football Manager 27 (FM27) match, inbox and game-date events after a sequence cursor."
                     }
                 },
                 {
                     "name": "fm27_query",
-                    "description": "Read one game binding path. The values are the game's localized display strings, except GameDate values, which are formatted as YYYY-MM-DD. Give fields to read a reference's or a list's fields instead of the path's own value.",
+                    "description": "Read one Football Manager 27 (FM27) game binding path. The values are the game's localized display strings, except GameDate values, which are formatted as YYYY-MM-DD. Give fields to read a reference's or a list's fields instead of the path's own value. Valid paths are listed in the fm27 skill's guides (in YUI: help(\"plugin:fm27\")); a guessed path never fills: it reads filled:false, or with fields fails with path never filled.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -437,7 +437,7 @@ mod tests {
                     },
                     "_meta": {
                         "io.github.yw0nam.yui/wait_ms": 20000,
-                        "io.github.yw0nam.yui/summary": "One game binding path's value or fields, as the game displays them."
+                        "io.github.yw0nam.yui/summary": "Read one Football Manager 27 (FM27) game binding path; valid paths are in the fm27 skill."
                     }
                 }
             ])
