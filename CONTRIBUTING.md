@@ -79,3 +79,7 @@ The logic that runs without the game has xunit tests (CI runs them):
 ```bash
 dotnet test tests/Fm27Bridge.Tests
 ```
+
+## Release
+
+A `v<version>` tag publishes the plugin as `fm27-<version>-darwin-arm64.zip`, `fm27-<version>-windows-x64.zip` and `checksums.txt` ([`.github/workflows/release.yml`](.github/workflows/release.yml)). Bump `plugin/.claude-plugin/plugin.json` `.version` and `plugin/server/Cargo.toml` (`Cargo.lock` with it) in one PR, push the tag on that PR's head commit, and wait for the release before merging: YUI reads the version from the default branch and then fetches that release.

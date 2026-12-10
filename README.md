@@ -13,7 +13,7 @@ Status and next steps live in the memory-base handoff on scope `repo:github.com/
 | `tools/addrdump/` | Prints how many methods share each named method's native address, read from the game binary with LibCpp2IL; on macOS it reads the arm64 slice of the universal `GameAssembly.dylib`. Usage: `dotnet run -c Release -p:BepInExDir="<game dir>/BepInEx" -- "<game dir>" <Type.Full.Name::Method>...`; exit code 2 when any target is shared. |
 | `tools/sigdump/` | Prints full member signatures of named types (MetadataLoadContext). Usage: `dotnet run -- <interop dir> <BepInEx core dir> <Type.Full.Name>...` |
 | `tools/recipecheck/` | Runs every `fm27_query` recipe in `plugin/skills/fm27/*.md` against the running bridge (`dotnet run -c Release --project tools/recipecheck`), prints one line per recipe, exits 2 when the bridge stops answering, and reads a `FAIL` against the save's state (odds need a non-friendly, aggregate a second leg). |
-| `plugin/` | The `fm27` plugin: `.claude-plugin/plugin.json`, `.mcp.json`, `skills/fm27/` (the `fm27` skill and its audit, prematch and matchday guides), and `server/` — the Rust crate `fm27-mcp`, a stdio MCP server with the `fm27_state`, `fm27_events` and `fm27_query` tools. |
+| `plugin/` | The `fm27` plugin: `.claude-plugin/plugin.json`, `.mcp.json`, `skills/fm27/` (the `fm27` skill and its audit, prematch and matchday guides), `bin/` (the built server, not committed), and `server/` — the Rust crate `fm27-mcp`, a stdio MCP server with the `fm27_state`, `fm27_events` and `fm27_query` tools. |
 | `docs/research/` | Web research: FM27 game systems, and an advice playbook with a moment / advice / data-needed table, and the FM understanding report (`fm-understanding.md`) built from six research sources (`fm-a-tactics.md` … `fm-f-systems.md`). |
 | `setup/` | Install state: `launch.sh` (the Steam launch option: re-signs after an update, then starts the game), `resign.sh` and its entitlements plist, the list of files BepInEx added, the original signature and entitlements, the Cpp2IL patch, and the built `patched/LibCpp2IL.dll`. Backups and downloaded zips are not committed. |
 
@@ -59,17 +59,24 @@ Patch only a method whose native body is its own: run `tools/addrdump` on every 
 
 ## Plugin
 
-The `fm27` plugin (`plugin/`) is the stdio MCP server `fm27-mcp` plus the skill in `plugin/skills/fm27/` and its guides. Build the server first:
+The `fm27` plugin (`plugin/`) is the stdio MCP server `fm27-mcp` plus the skill in `plugin/skills/fm27/` and its guides.
+
+From a release, take the latest at <https://github.com/yw0nam/fm27-bridge/releases/latest>: `fm27-<version>-darwin-arm64.zip`, `fm27-<version>-windows-x64.zip` and `checksums.txt`. Download the zip for your platform, check it against `checksums.txt` (`shasum -a 256 -c checksums.txt` on macOS, `sha256sum -c checksums.txt` on Windows), and unzip it. On macOS a zip downloaded in a browser carries quarantine and the binary is ad-hoc signed, so run `xattr -dr com.apple.quarantine <folder>` on the unzipped folder.
+
+- YUI: Plugins → Add from folder → the unzipped folder.
+- Claude Code: `claude --plugin-dir <folder>`.
+- Hermes Agent: `hermes mcp add fm27 --command <folder>/bin/fm27-mcp` (`fm27-mcp.exe` on Windows; add `--env FM27_BRIDGE_PORT=<port>` when `Server.Port` is changed) and answer `Y` to enable the three tools. Copy `<folder>/skills/fm27/` to `~/.hermes/skills/gaming/fm27/`. Start a new session.
+
+From source, build the server, copy it to `plugin/bin/`, and use `plugin/` as the folder:
 
 ```bash
 cargo build --release --locked --manifest-path plugin/server/Cargo.toml
+mkdir -p plugin/bin && cp plugin/server/target/release/fm27-mcp plugin/bin/
 ```
 
-- YUI: Plugins → Add from folder → `plugin/`.
-- Claude Code: `claude --plugin-dir <repo>/plugin`.
-- Hermes Agent: `hermes mcp add fm27 --command <repo>/plugin/server/target/release/fm27-mcp` (add `--env FM27_BRIDGE_PORT=<port>` when `Server.Port` is changed) and answer `Y` to enable the three tools. Copy `plugin/skills/fm27/` to `~/.hermes/skills/gaming/fm27/`. Start a new session.
+On Windows the built file is `fm27-mcp.exe`, copied the same way.
 
-The server reads `FM27_BRIDGE_PORT` when `Server.Port` was changed from the default 8790; missing or invalid, it uses 8790. To change the port for YUI or Claude Code, add `"env": {"FM27_BRIDGE_PORT": "<port>"}` under `mcpServers.fm27` in `plugin/.mcp.json`.
+The server reads `FM27_BRIDGE_PORT` when `Server.Port` was changed from the default 8790; missing or invalid, it uses 8790. To change the port for YUI or Claude Code, add `"env": {"FM27_BRIDGE_PORT": "<port>"}` under `mcpServers.fm27` in `<folder>/.mcp.json`.
 
 A host that advertises the client capability `io.github.yw0nam.yui/signals` at version 1 also gets push signals. The server polls `GET /events` every 2 s from the newest event at attach, backs off 5–60 s after a failed or malformed page, and sends `notifications/io.github.yw0nam.yui/signals` with at most one `urgent` group (goals, red cards, the final whistle) and one `batched` group (half time, important inbox messages, and `game.date` when `days_to_match` is 0 or 1) per page; every other event stays pull-only.
 
