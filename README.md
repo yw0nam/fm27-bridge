@@ -61,7 +61,7 @@ Patch only a method whose native body is its own: run `tools/addrdump` on every 
 
 The `fm27` plugin (`plugin/`) is the stdio MCP server `fm27-mcp` plus the skill in `plugin/skills/fm27/` and its guides.
 
-From a release, take the latest at <https://github.com/yw0nam/fm27-bridge/releases/latest>: `fm27-<version>-darwin-arm64.zip`, `fm27-<version>-windows-x64.zip` and `checksums.txt`. Download the zip for your platform, check it against `checksums.txt` (`shasum -a 256 -c checksums.txt` on macOS, `sha256sum -c checksums.txt` on Windows), and unzip it. On macOS a zip downloaded in a browser carries quarantine and the binary is ad-hoc signed, so run `xattr -dr com.apple.quarantine <folder>` on the unzipped folder.
+From a release, take the latest at <https://github.com/yw0nam/fm27-bridge/releases/latest>: `fm27-<version>-darwin-arm64.zip`, `fm27-<version>-windows-x64.zip` and `checksums.txt`. Download the zip for your platform and unzip it into a new folder (`unzip fm27-<version>-darwin-arm64.zip -d fm27`); the zip has no top-level folder. `checksums.txt` lists both zips, so check only the one you downloaded: on macOS `grep darwin-arm64 checksums.txt | shasum -a 256 -c`, on Windows compare `(Get-FileHash fm27-<version>-windows-x64.zip).Hash`, which is upper case, with the windows-x64 line of `checksums.txt`. On macOS a zip downloaded in a browser carries quarantine and the binary is ad-hoc signed, so run `xattr -dr com.apple.quarantine <folder>` on the unzipped folder.
 
 - YUI: Plugins → Add from folder → the unzipped folder.
 - Claude Code: `claude --plugin-dir <folder>`.
