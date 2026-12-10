@@ -1,0 +1,196 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - plugin/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A tag can outrun a version bump, so the tag, plugin.json and the crate must agree.
+      - name: Check the tag and the versions
+        id: parse
+        env:
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          manifest=plugin/.claude-plugin/plugin.json
+          name="$(jq -r '.name' "$manifest")"
+          version="$(jq -r '.version' "$manifest")"
+          metadata="$(cargo metadata --no-deps --format-version 1 --manifest-path plugin/server/Cargo.toml)"
+          package='.packages[] | select(.manifest_path | endswith("/plugin/server/Cargo.toml"))'
+          cargo_version="$(jq -r "$package | .version" <<<"$metadata")"
+          echo "plugin.json=${name}@${version} Cargo.toml=${cargo_version} ref=${REF_TYPE}:${TAG}"
+          if [ "$name" != fm27 ]; then
+            echo "::error::plugin.json names ${name}, not fm27"
+            exit 1
+          fi
+          if [ "$version" != "$cargo_version" ]; then
+            echo "::error::plugin.json is ${version}, Cargo.toml is ${cargo_version}"
+            exit 1
+          fi
+          if [ "$REF_TYPE" = tag ] && [ "$TAG" != "v${version}" ]; then
+            echo "::error::tag ${TAG} is not v${version}"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.platform }})
+    needs: meta
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            exe: ''
+          - platform: windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: .exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build the server
+        run: cargo build --release --locked --target ${{ matrix.target }} --manifest-path plugin/server/Cargo.toml
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.platform }}
+          path: plugin/server/target/${{ matrix.target }}/release/fm27-mcp${{ matrix.exe }}
+          if-no-files-found: error
+
+  package:
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: ${{ runner.temp }}/bins
+
+      - name: Package the assets
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/assets"
+          mkdir -p "$assets"
+          for platform in darwin-arm64 windows-x64; do
+            binary="fm27-mcp"
+            if [ "$platform" = windows-x64 ]; then
+              binary="fm27-mcp.exe"
+            fi
+            stage="$RUNNER_TEMP/stage-${platform}"
+            mkdir -p "$stage/.claude-plugin" "$stage/bin"
+            cp plugin/.claude-plugin/plugin.json "$stage/.claude-plugin/"
+            cp plugin/.mcp.json "$stage/"
+            cp -R plugin/skills "$stage/"
+            cp "$RUNNER_TEMP/bins/bin-${platform}/${binary}" "$stage/bin/"
+            # Artifacts drop the executable bit.
+            if [ "$platform" = darwin-arm64 ]; then
+              chmod +x "$stage/bin/$binary"
+            fi
+            (cd "$stage" && zip -qrD "$assets/fm27-${VERSION}-${platform}.zip" .)
+          done
+          (cd "$assets" && sha256sum -- *.zip > checksums.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+          if-no-files-found: error
+
+  smoke:
+    name: smoke (${{ matrix.platform }})
+    needs: [meta, package]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            runner: macos-latest
+            sha: shasum -a 256
+            tar: tar
+          - platform: windows-x64
+            runner: windows-latest
+            sha: sha256sum
+            tar: /c/Windows/System32/tar.exe
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: assets
+
+      - name: Run the packaged server
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+          SHA: ${{ matrix.sha }}
+          TAR: ${{ matrix.tar }}
+        run: |
+          set -euo pipefail
+          (cd assets && $SHA -c checksums.txt)
+          mkdir -p "$RUNNER_TEMP/fm27"
+          "$TAR" -xf "assets/fm27-${VERSION}-${PLATFORM}.zip" -C "$RUNNER_TEMP/fm27"
+          jq -e --arg v "$VERSION" '.name == "fm27" and .version == $v' "$RUNNER_TEMP/fm27/.claude-plugin/plugin.json" >/dev/null
+          test -f "$RUNNER_TEMP/fm27/skills/fm27/SKILL.md"
+          command="$(jq -r '.mcpServers.fm27.command' "$RUNNER_TEMP/fm27/.mcp.json")"
+          command="${command/\$\{CLAUDE_PLUGIN_ROOT\}/$RUNNER_TEMP/fm27}"
+          output="$RUNNER_TEMP/smoke.out"
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            | "$command" >"$output"
+          cat "$output"
+          for tool in fm27_state fm27_events fm27_query; do
+            grep -q "\"name\":\"$tool\"" "$output" || { echo "::error::the server does not list ${tool}"; exit 1; }
+          done
+
+  publish:
+    needs: [meta, smoke]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: assets
+
+      # gh needs GH_REPO outside a git directory.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: gh release create "$GITHUB_REF_NAME" assets/* --title "fm27 v${VERSION}" --notes "The fm27 plugin ${VERSION} for darwin-arm64 and windows-x64." --verify-tag
